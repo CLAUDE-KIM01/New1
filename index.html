@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LingoClip - 스마트 영어 지문 & 발음 비교 학습</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --passage-font-size: 16px;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* 학습란 지문 텍스트 전용 가변 크기 (다른 UI 틀은 유지) */
+    .passage-en-text {
+      font-size: var(--passage-font-size);
+      line-height: 1.75;
+    }
+
+    .passage-kr-text {
+      font-size: calc(var(--passage-font-size) * 0.84);
+      line-height: 1.6;
+    }
+
+    /* 클릭 가능한 영단어 스타일 */
+    .word-token {
+      display: inline-block;
+      padding: 1px 2px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+
+    .word-token:hover {
+      background-color: #e0e7ff;
+      color: #3730a3;
+    }
+
+    .word-token:active {
+      transform: scale(0.96);
+      background-color: #c7d2fe;
+    }
+
+    .word-token.saved-word {
+      border-bottom: 2px dotted #6366f1;
+    }
+
+    /* 녹음 중 펄스 애니메이션 */
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    .recording-pulse {
+      animation: pulseRing 1.3s infinite;
+    }
+
+    /* 바텀시트 슬라이드 애니메이션 */
+    .sheet-enter {
+      transform: translateY(100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sheet-open {
+      transform: translateY(0);
+    }
+
+    /* 스크롤바 숨김 (모바일 친화) */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* 플래시카드 3D 플립 */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ==================== 상단 헤더 ==================== -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <!-- 로고 -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">LingoClip</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block">지문 학습 · 원터치 사전 · 발음 비교</p>
+        </div>
+      </div>
+
+      <!-- 우측 컨트롤: 레벨 선택 + 설정 버튼 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="inline-flex bg-slate-100 p-0.5 rounded-xl border border-slate-200/70" role="group" aria-label="영어 수준 선택">
+          <button onclick="setLevel('beginner')" id="lvl-beginner" class="lvl-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">초급</button>
+          <button onclick="setLevel('intermediate')" id="lvl-intermediate" class="lvl-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">중급</button>
+          <button onclick="setLevel('advanced')" id="lvl-advanced" class="lvl-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg transition">고급</button>
+        </div>
+
+        <button onclick="openSettingsModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="설정 및 독립 실행 가이드" aria-label="설정">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 메인 네비게이션 탭 -->
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 flex items-center gap-1 overflow-x-auto no-scrollbar border-t border-slate-100">
+      <button onclick="switchTab('study')" id="tab-study" class="nav-tab flex-1 sm:flex-none px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap">
+        📖 학습실
+      </button>
+      <button onclick="switchTab('library')" id="tab-library" class="nav-tab flex-1 sm:flex-none px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap">
+        🎬 추천 토픽
+      </button>
+      <button onclick="switchTab('vocab')" id="tab-vocab" class="nav-tab flex-1 sm:flex-none px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap">
+        🗂️ 단어장 <span id="vocab-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-indigo-100 text-indigo-700">0</span>
+      </button>
+      <button onclick="switchTab('stats')" id="tab-stats" class="nav-tab flex-1 sm:flex-none px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition whitespace-nowrap">
+        ⏱️ 학습시간
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 메인 컨텐츠 영역 ==================== -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-5 py-4 pb-24">
+
+    <!-- ========================================================== -->
+    <!-- 1. 학습실 탭 (STUDY TAB) -->
+    <!-- ========================================================== -->
+    <section id="view-study" class="space-y-4">
+
+      <!-- 모드 전환 + 이어 학습 배너 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+          <button onclick="setMode('passage')" id="mode-passage" class="mode-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">
+            📄 1~2분 지문 모드
+          </button>
+          <button onclick="setMode('dialogue')" id="mode-dialogue" class="mode-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">
+            💬 2인 대화 모드
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            자동 저장 중
+          </span>
+          <span id="study-timer-pill" class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
+            오늘 0분
+          </span>
+        </div>
+      </div>
+
+      <!-- 현재 학습 헤더 카드 + (선택형) 유튜브 영상 -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="p-4 sm:p-5">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span id="lesson-level-badge" class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-indigo-100 text-indigo-700">중급 B1-B2</span>
+            <span id="lesson-cat-badge" class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">유머/연애</span>
+            <span id="lesson-duration-badge" class="px-2.5 py-0.5 text-[11px] font-medium rounded-full bg-slate-100 text-slate-600">⏱️ 약 1분 30초</span>
+          </div>
+
+          <h2 id="lesson-title" class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
+            로딩 중...
+          </h2>
+          <p id="lesson-subtitle" class="text-xs sm:text-sm text-slate-500 mt-1"></p>
+
+          <!-- 유튜브 관련 영상 토글 영역 -->
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <button onclick="toggleVideoPlayer()" id="toggle-video-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+              <span>▶</span> <span id="toggle-video-text">관련 유튜브 영상 열기</span>
+            </button>
+            <a id="youtube-external-link" href="#" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">
+              유튜브에서 보기 ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- 접이식 유튜브 플레이어 -->
+        <div id="video-wrapper" class="hidden border-t border-slate-100 bg-black">
+          <div class="relative w-full" style="padding-top: 56.25%;">
+            <iframe id="youtube-iframe" class="absolute inset-0 w-full h-full" src="" title="YouTube English Lesson" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+        </div>
+      </div>
+
+      <!-- 오디오 재생 컨트롤 & 글자 크기 조절 바 (틀 고정, 지문 글자만 변경) -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-3.5 sm:p-4 space-y-3">
+        <!-- 1행: 연속 재생 / 일시정지 / 배속 / 자막 모드 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button onclick="toggleContinuousPlay()" id="play-all-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition active:scale-95">
+              <span id="play-all-icon">▶</span>
+              <span id="play-all-label">현재 위치부터 이어 듣기</span>
+            </button>
+
+            <button onclick="cycleSpeed()" id="speed-btn" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+              1.0x
+            </button>
+          </div>
+
+          <!-- 자막 표시 모드 -->
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+            <button onclick="setSubMode('both')" id="sub-both" class="sub-btn px-2.5 py-1.5 text-xs font-bold rounded-lg transition">한영</button>
+            <button onclick="setSubMode('en')" id="sub-en" class="sub-btn px-2.5 py-1.5 text-xs font-bold rounded-lg transition">영어만</button>
+            <button onclick="setSubMode('blind')" id="sub-blind" class="sub-btn px-2.5 py-1.5 text-xs font-bold rounded-lg transition">숨김</button>
+          </div>
+        </div>
+
+        <!-- 2행: 안내 문구 + 학습란 전용 글자 크기 조절 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <p class="text-[11px] sm:text-xs text-slate-500">
+            💡 모르는 단어를 <strong class="text-indigo-600">손으로 탭</strong>하면 뜻·발음기호가 열려요. <strong class="text-rose-600">🎙️ 녹음</strong>으로 원어민과 발음을 비교해 보세요!
+          </p>
+
+          <!-- 글자 크기 조절 메뉴 (글자 크기 외 다른 틀 유지) -->
+          <div class="inline-flex items-center gap-1 bg-slate-100 px-1.5 py-1 rounded-xl border border-slate-200/70 shrink-0" aria-label="지문 글자 크기 조절">
+            <button onclick="changeFontSize(-2)" class="px-2 py-1 text-xs font-bold rounded-lg hover:bg-white text-slate-700 transition" title="글자 작게">가-</button>
+            <button onclick="resetFontSize()" id="font-size-display" class="px-2 py-1 text-[11px] font-bold text-indigo-700 bg-white rounded-lg shadow-xs min-w-[44px] text-center" title="기본 크기로 초기화">16px</button>
+            <button onclick="changeFontSize(2)" class="px-2 py-1 text-xs font-bold rounded-lg hover:bg-white text-slate-700 transition" title="글자 크게">가+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 학습 지문 / 문장 리스트 컨테이너 -->
+      <div id="sentences-container" class="space-y-3">
+        <!-- JS로 문장 카드 렌더링 -->
+      </div>
+
+      <!-- ==================== 맨 끝 주제 이동 버튼 3종 ==================== -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 mt-6">
+        <p class="text-xs font-semibold text-slate-500 mb-3 text-center">학습을 마치셨나요? 다음 학습 주제를 선택하세요</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <!-- 1. 이전 주제 -->
+          <button onclick="handlePrevTopic()" id="btn-prev-topic" class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition active:scale-[0.98]">
+            <span>⬅️</span>
+            <span>이전 주제</span>
+          </button>
+
+          <!-- 2. 다음 유사 토픽 -->
+          <button onclick="handleNextSimilarTopic()" id="btn-similar-topic" class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-sm font-bold transition active:scale-[0.98]">
+            <span>🔗</span>
+            <span>다음 유사 토픽</span>
+          </button>
+
+          <!-- 3. 새로운 토픽 -->
+          <button onclick="handleNewTopic()" id="btn-new-topic" class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-bold shadow-sm transition active:scale-[0.98]">
+            <span>✨</span>
+            <span>새로운 토픽</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 2. 추천 토픽 & AI 생성 탭 (LIBRARY TAB) -->
+    <!-- ========================================================== -->
+    <section id="view-library" class="hidden space-y-4">
+
+      <!-- AI 맞춤 지문/대화 생성기 -->
+      <div class="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-2xl p-4 sm:p-5 text-white shadow-md">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <h2 class="text-base sm:text-lg font-extrabold">✨ AI 맞춤 학습 지문 만들기</h2>
+          <span id="ai-mode-indicator" class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-white/20">지문 모드</span>
+        </div>
+        <p class="text-xs sm:text-sm text-indigo-100 mb-3">
+          원하는 주제를 입력하면 현재 레벨에 맞춘 1~2분 영어 지문(또는 2인 대화)을 바로 만들어 드려요.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="ai-topic-input" type="text" placeholder="예: 커피와 연애 심리, 유쾌한 직장 유머, 해외 바에서 스몰톡..." class="flex-1 px-4 py-3 rounded-xl text-sm text-slate-900 bg-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-300" />
+          <button onclick="generateCustomLesson()" id="ai-generate-btn" class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-sm transition shrink-0 active:scale-95">
+            지문 생성하기
+          </button>
+        </div>
+      </div>
+
+      <!-- 카테고리 필터 -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="library-category-filters">
+        <!-- JS 렌더링 -->
+      </div>
+
+      <!-- 추천 토픽 리스트 -->
+      <div id="library-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- JS 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 3. 내 단어장 & 플래시카드 탭 (VOCAB TAB) -->
+    <!-- ========================================================== -->
+    <section id="view-vocab" class="hidden space-y-4">
+      <div class="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🗂️ 나만의 단어장</h2>
+          <p class="text-xs text-slate-500">지문에서 탭해 저장한 단어를 복습하세요.</p>
+        </div>
+        <button onclick="toggleFlashcardMode()" id="flashcard-toggle-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+          🃏 플래시카드 복습
+        </button>
+      </div>
+
+      <!-- 플래시카드 영역 -->
+      <div id="flashcard-area" class="hidden bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-semibold">
+          <span id="fc-counter">1 / 1</span>
+          <span>카드를 탭하면 뜻이 보입니다</span>
+        </div>
+
+        <div onclick="flipFlashcard()" class="perspective-1000 cursor-pointer select-none">
+          <div id="fc-inner" class="transform-style-3d relative w-full min-h-[200px]">
+            <!-- 앞면 -->
+            <div class="backface-hidden absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-50 to-slate-50 border-2 border-indigo-100 flex flex-col items-center justify-center p-6 text-center">
+              <div id="fc-word" class="text-2xl sm:text-3xl font-extrabold text-slate-900">word</div>
+              <div id="fc-ipa" class="text-sm text-indigo-600 font-medium mt-1">/wɜːrd/</div>
+              <button onclick="event.stopPropagation(); speakText(currentFlashcardWord(), 'en-US')" class="mt-4 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                🔊 발음 듣기
+              </button>
+            </div>
+            <!-- 뒷면 -->
+            <div class="backface-hidden rotate-y-180 absolute inset-0 rounded-2xl bg-indigo-600 text-white flex flex-col items-center justify-center p-6 text-center">
+              <div id="fc-pos" class="text-xs uppercase tracking-wider text-indigo-200 font-bold mb-1">명사</div>
+              <div id="fc-meaning" class="text-xl sm:text-2xl font-extrabold">뜻</div>
+              <div id="fc-example" class="text-xs text-indigo-100 mt-3 italic max-w-md"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center gap-3">
+          <button onclick="prevFlashcard()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">◀ 이전</button>
+          <button onclick="nextFlashcard()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">다음 ▶</button>
+        </div>
+      </div>
+
+      <!-- 저장된 단어 목록 -->
+      <div id="vocab-list" class="space-y-2.5">
+        <!-- JS 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- 4. 총 학습시간 관리 탭 (STATS TAB) -->
+    <!-- ========================================================== -->
+    <section id="view-stats" class="hidden space-y-4">
+      <!-- 요약 카드 4종 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500">총 누적 학습</p>
+          <p id="stat-total-time" class="text-xl sm:text-2xl font-extrabold text-indigo-600 mt-1">0분</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500">오늘 학습</p>
+          <p id="stat-today-time" class="text-xl sm:text-2xl font-extrabold text-emerald-600 mt-1">0분</p>
+          <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+            <div id="stat-goal-bar" class="h-full bg-emerald-500 rounded-full transition-all" style="width: 0%;"></div>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500">연속 학습일</p>
+          <p id="stat-streak" class="text-xl sm:text-2xl font-extrabold text-amber-500 mt-1">1일</p>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p class="text-[11px] font-semibold text-slate-500">최근 7일 평균</p>
+          <p id="stat-avg-7d" class="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">0분</p>
+        </div>
+      </div>
+
+      <!-- 일일 목표 설정 -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">🎯 일일 학습 목표</h3>
+          <p id="stat-goal-text" class="text-xs text-slate-500">목표: 하루 15분</p>
+        </div>
+        <div class="inline-flex gap-1.5">
+          <button onclick="setDailyGoal(10)" id="goal-10" class="goal-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">10분</button>
+          <button onclick="setDailyGoal(15)" id="goal-15" class="goal-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">15분</button>
+          <button onclick="setDailyGoal(30)" id="goal-30" class="goal-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">30분</button>
+          <button onclick="setDailyGoal(60)" id="goal-60" class="goal-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">60분</button>
+        </div>
+      </div>
+
+      <!-- 일 / 주 / 월 그래프 카드 -->
+      <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900">📊 학습시간 추이</h3>
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+            <button onclick="setChartUnit('day')" id="chart-day" class="chart-unit-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">일 단위</button>
+            <button onclick="setChartUnit('week')" id="chart-week" class="chart-unit-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">주 단위</button>
+            <button onclick="setChartUnit('month')" id="chart-month" class="chart-unit-btn px-3 py-1.5 text-xs font-bold rounded-lg transition">월 단위</button>
+          </div>
+        </div>
+
+        <div id="stats-chart-container" class="h-56 flex items-end justify-between gap-2 sm:gap-4 pt-6 pb-2 px-1">
+          <!-- JS로 막대 그래프 렌더링 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 원터치 단어 사전 바텀시트 ==================== -->
+  <div id="dict-backdrop" onclick="closeDictSheet()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-40 hidden transition-opacity"></div>
+  <div id="dict-sheet" class="fixed bottom-0 inset-x-0 z-50 max-w-2xl mx-auto bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 p-5 sm:p-6 sheet-enter hidden">
+    <div class="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-4"></div>
+
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 id="dict-word" class="text-2xl font-extrabold text-slate-900">word</h3>
+          <span id="dict-pos" class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-indigo-100 text-indigo-700">품사</span>
+        </div>
+        <p id="dict-ipa" class="text-sm font-semibold text-indigo-600 mt-1">/wɜːrd/</p>
+      </div>
+      <button onclick="closeDictSheet()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold">✕</button>
+    </div>
+
+    <!-- 미국식 / 영국식 발음 듣기 + 저장 -->
+    <div class="flex flex-wrap items-center gap-2 mt-4">
+      <button onclick="speakCurrentDictWord('en-US')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+        🇺🇸 미국 발음
+      </button>
+      <button onclick="speakCurrentDictWord('en-GB')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+        🇬🇧 영국 발음
+      </button>
+      <button onclick="toggleSaveCurrentDictWord()" id="dict-save-btn" class="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+        ⭐ 단어장 저장
+      </button>
+    </div>
+
+    <!-- 뜻 & 문맥 설명 -->
+    <div class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2">
+      <div id="dict-loading" class="hidden flex items-center gap-2 text-xs text-indigo-600 font-semibold">
+        <span class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></span>
+        AI 문맥 사전 분석 중...
+      </div>
+      <p id="dict-meaning" class="text-base font-bold text-slate-900"></p>
+      <p id="dict-nuance" class="text-xs text-slate-600 leading-relaxed"></p>
+      <p id="dict-example" class="text-xs text-indigo-700 italic pt-1 border-t border-slate-200/60"></p>
+    </div>
+  </div>
+
+  <!-- ==================== 설정 & 독립 실행 모달 ==================== -->
+  <div id="settings-modal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">⚙️ 설정 및 독립 실행</h3>
+        <button onclick="closeSettingsModal()" class="p-2 rounded-xl bg-slate-100 text-slate-500 text-xs font-bold">✕</button>
+      </div>
+
+      <!-- 독립 실행용 HTML 다운로드 -->
+      <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-100 space-y-2.5">
+        <h4 class="text-sm font-extrabold text-indigo-900">📱 폰/PC에서 단독 실행하기</h4>
+        <p class="text-xs text-indigo-800/80 leading-relaxed">
+          아래 버튼으로 <strong>index.html</strong>을 저장해 삼성 인터넷/크롬으로 바로 열거나, 무료 <strong>GitHub Pages</strong>에 올려 홈 화면 앱으로 설치할 수 있습니다.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="downloadStandaloneHtml()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+            ⬇️ index.html 다운로드
+          </button>
+          <button id="pwa-install-btn" onclick="triggerPwaInstall()" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            📲 홈 화면에 앱 설치
+          </button>
+        </div>
+      </div>
+
+      <!-- Gemini API 키 설정 (독립 실행 시 AI 기능용) -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <h4 class="text-sm font-bold text-slate-900">🔑 Gemini API 키 (선택)</h4>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          Gemini 환경에서는 키 없이 자동 작동합니다. 단독 실행 시 AI 새 토픽 생성과 문맥 사전을 쓰려면 Google AI Studio 무료 키를 입력하세요.
+        </p>
+        <input id="api-key-input" type="password" placeholder="AIzaSy... (비워두면 기본값 사용)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button onclick="saveApiKey()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+          API 키 저장
+        </button>
+      </div>
+
+      <!-- 학습 기록 초기화 -->
+      <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+        <span class="text-xs text-slate-500">저장된 학습 위치 및 단어장</span>
+        <button onclick="confirmResetData()" id="reset-data-btn" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">
+          데이터 초기화
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 토스트 알림 ==================== -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 max-w-[90vw] text-center">
+    알림 메시지
+  </div>
+
+  <!-- ==================== 메인 애플리케이션 로직 ==================== -->
+  <script>
+    /* =====================================================================
+       1. 기본 학습 데이터 (1~2분 지문 모드 + 2인 대화 모드)
+       - 수준별(beginner, intermediate, advanced) & 카테고리별 큐레이션
+    ===================================================================== */
+    const BUILTIN_LESSONS = [
+      {
+        id: 'p1',
+        mode: 'passage',
+        level: 'beginner',
+        category: '유머/연애',
+        duration: '약 1분 20초',
+        youtubeId: 'YAsDeXcYyTg',
+        title: 'Why Do We Close Our Eyes When We Kiss?',
+        subtitle: '키스할 때 눈을 감는 진짜 이유 — 로맨틱한 과학과 유쾌한 반전',
+        sentences: [
+          {
+            en: "Have you ever noticed that almost everyone closes their eyes when they kiss?",
+            kr: "키스할 때 거의 모든 사람이 눈을 감는다는 걸 눈치챈 적 있나요?"
+          },
+          {
+            en: "According to psychologists, it is not just because it feels romantic.",
+            kr: "심리학자들에 따르면, 그건 단순히 로맨틱하게 느껴져서만은 아닙니다."
+          },
+          {
+            en: "Our brains actually struggle to process intense touch and visual details at the same time.",
+            kr: "우리 뇌는 사실 강렬한 촉각과 시각 정보를 동시에 처리하는 걸 꽤 버거워합니다."
+          },
+          {
+            en: "So closing your eyes shuts down the visual noise and turns up the volume on pleasure.",
+            kr: "그래서 눈을 감으면 시각적 잡음이 꺼지고 쾌감의 볼륨이 확 커지는 거죠."
+          },
+          {
+            en: "Plus, let us be honest: staring wide-eyed at someone's nose from two inches away is terrifying, not sexy.",
+            kr: "게다가 솔직해집시다. 5센티 거리에서 상대방 코를 눈 부릅뜨고 쳐다보는 건 섹시한 게 아니라 공포 영화죠."
+          }
+        ]
+      },
+      {
+        id: 'p2',
+        mode: 'passage',
+        level: 'beginner',
+        category: '생활지식',
+        duration: '약 1분 30초',
+        youtubeId: 'Efi9tB75cZs',
+        title: 'Why Morning Coffee Sends You Straight to the Bathroom',
+        subtitle: '아침 커피 한 모금이면 화장실 신호가 오는 유쾌한 생리학 상식',
+        sentences: [
+          {
+            en: "For millions of adults, morning coffee is both a life-saver and an emergency alarm for the bathroom.",
+            kr: "수백만 성인에게 모닝커피는 생명의 은인이자 화장실 비상 경보입니다."
+          },
+          {
+            en: "Many people blame caffeine, but even decaf coffee triggers the exact same reaction.",
+            kr: "많은 사람이 카페인 탓을 하지만, 디카페인 커피도 똑같은 반응을 일으킵니다."
+          },
+          {
+            en: "Coffee stimulates a special hormone called gastrin, which wakes up your digestive system in minutes.",
+            kr: "커피는 가스트린이라는 특별한 호르몬을 자극해 몇 분 만에 소화기관을 깨워버립니다."
+          },
+          {
+            en: "In fact, scientists say coffee can activate your gut almost as strongly as a full breakfast.",
+            kr: "실제로 과학자들은 커피가 든든한 아침 식사만큼이나 강력하게 장을 움직이게 한다고 말합니다."
+          },
+          {
+            en: "So next time you sip a hot latte before a big meeting, maybe locate the nearest restroom first.",
+            kr: "그러니 다음번 중요한 회의 전에 따뜻한 라떼를 마실 땐, 가장 가까운 화장실부터 확인해 두세요."
+          }
+        ]
+      },
+      {
+        id: 'p3',
+        mode: 'passage',
+        level: 'intermediate',
+        category: '유머/연애',
+        duration: '약 1분 40초',
+        youtubeId: 'Y681hXWwhQY',
+        title: 'The Science of Flirting: Why Cheesy Pickup Lines Still Work',
+        subtitle: '오글거리는 작업 멘트가 의외로 통하는 심리학적 이유',
+        sentences: [
+          {
+            en: "Everyone claims they hate cheesy pickup lines, yet somehow they have survived for centuries.",
+            kr: "다들 오글거리는 작업 멘트를 싫어한다고 말하지만, 어쩐 일인지 그 멘트들은 수 세기 동안 살아남았습니다."
+          },
+          {
+            en: "Relationship researchers discovered that a terrible joke actually acts as a low-risk confidence test.",
+            kr: "연애 연구자들은 썰렁한 농담이 사실 위험 부담이 적은 자신감 테스트 역할을 한다는 걸 발견했습니다."
+          },
+          {
+            en: "When someone delivers a shamelessly corny line with a playful grin, it signals that they do not take themselves too seriously.",
+            kr: "누군가 장난스러운 미소와 함께 뻔뻔하게 유치한 멘트를 던지면, 지나치게 무게 잡지 않는 사람이라는 신호를 줍니다."
+          },
+          {
+            en: "Even an eye-roll breaks the ice faster than a boring question about the weather.",
+            kr: "상대가 어이없어하며 눈을 굴리더라도, 지루한 날씨 질문보다 훨씬 빨리 어색함을 깨뜨리죠."
+          },
+          {
+            en: "Of course, timing is everything: a cheeky wink works wonders at a bar, but maybe skip it at your dentist's office.",
+            kr: "물론 타이밍이 전부입니다. 바에서 짓궂은 윙크는 기적을 일으키지만, 치과에서는 참는 게 좋겠죠."
+          }
+        ]
+      },
+      {
+        id: 'p4',
+        mode: 'passage',
+        level: 'intermediate',
+        category: '뇌과학/심리',
+        duration: '약 1분 45초',
+        youtubeId: 'oetVvR5RQUs',
+        title: 'Why Your Brain Replays Embarrassing Moments at 3 AM',
+        subtitle: '새벽 3시마다 10년 전 이불킥 기억을 소환하는 뇌의 못된 습관',
+        sentences: [
+          {
+            en: "You are finally cozy in bed, ready to drift off, when your brain suddenly yells: remember that awkward thing you said in 2016?",
+            kr: "드디어 침대에서 포근하게 잠들려는데, 뇌가 갑자기 소리칩니다. 2016년에 네가 한 그 어색한 말 기억나?"
+          },
+          {
+            en: "Neuroscientists explain that our brains are wired to prioritize social mistakes as survival threats.",
+            kr: "뇌과학자들은 우리 뇌가 사회적 실수를 생존 위협으로 우선 처리하도록 설계되어 있다고 설명합니다."
+          },
+          {
+            en: "During the day, busy tasks keep these cringe-worthy memories locked neatly in the background.",
+            kr: "낮 동안에는 바쁜 일들 덕분에 이런 민망한 기억들이 뒤편에 얌전히 갇혀 있습니다."
+          },
+          {
+            en: "At night, however, your prefrontal cortex powers down, leaving the emotional center running the late-night movie theater.",
+            kr: "하지만 밤이 되면 전두엽의 전원이 꺼지면서, 감정 중추가 심야 영화관을 단독 상영하기 시작하죠."
+          },
+          {
+            en: "The best cure is surprisingly simple: remind yourself that nobody else remembers your blunder, because they are too busy cringing at their own.",
+            kr: "가장 좋은 치료법은 의외로 간단합니다. 남들은 자기 실수에 이불킥하느라 바빠서 당신의 실수는 기억도 못 한다는 걸 떠올리세요."
+          }
+        ]
+      },
+      {
+        id: 'p5',
+        mode: 'passage',
+        level: 'intermediate',
+        category: '생활지식',
+        duration: '약 1분 35초',
+        youtubeId: 'ibjUpk9Iagk',
+        title: 'The Surprising Origin of High Heels: Built for Men First!',
+        subtitle: '원래는 남성 귀족과 기병대의 전유물이었던 하이힐의 반전 역사',
+        sentences: [
+          {
+            en: "Today, high heels are a classic symbol of feminine fashion, but their original target audience was actually rugged male warriors.",
+            kr: "오늘날 하이힐은 여성 패션의 고전적 상징이지만, 원래의 주 고객층은 거친 남성 전사들이었습니다."
+          },
+          {
+            en: "In tenth-century Persia, horse riders wore heeled boots to lock their feet securely into the stirrups while shooting arrows.",
+            kr: "10세기 페르시아에서 기병들은 활을 쏠 때 발을 등자에 단단히 고정하려고 굽 있는 부츠를 신었습니다."
+          },
+          {
+            en: "When the trend reached Europe, wealthy aristocrats loved how heels made them look taller and more intimidating.",
+            kr: "이 유행이 유럽에 전해지자, 부유한 귀족들은 하이힐이 자신을 더 크고 위압적으로 보이게 해준다는 점에 열광했습니다."
+          },
+          {
+            en: "King Louis XIV of France was so obsessed with red-soled heels that he banned commoners from wearing them.",
+            kr: "프랑스의 루이 14세는 빨간 밑창 하이힐에 너무 집착한 나머지 평민들이 신는 걸 법으로 금지하기까지 했습니다."
+          },
+          {
+            en: "So the next time someone complains about walking in heels, remind them that kings used to wobble in them for status.",
+            kr: "그러니 다음에 누군가 힐 신고 걷기 힘들다고 불평하면, 옛날 왕들도 체면 때문에 그걸 신고 뒤뚱거렸다고 말해 주세요."
+          }
+        ]
+      },
+      {
+        id: 'p6',
+        mode: 'passage',
+        level: 'advanced',
+        category: '유머/연애',
+        duration: '약 1분 50초',
+        youtubeId: 'pMdJxVjZMRI',
+        title: 'The Cheeky Art of Double Entendre in Adult Humor',
+        subtitle: '겉으로는 멀쩡하지만 속뜻은 아찔한 성인 유머, 이중적 표현의 미학',
+        sentences: [
+          {
+            en: "A double entendre is a clever phrase designed to be understood in two ways: one completely innocent, and the other delightfully naughty.",
+            kr: "더블 앙탕드르는 두 가지 의미로 해석되도록 설계된 재치 있는 표현입니다. 하나는 완전히 순수하고, 다른 하나는 유쾌하게 짓궂죠."
+          },
+          {
+            en: "From Shakespeare's plays to modern stand-up comedy, writers have used subtle wordplay to slip risqué jokes past strict censors.",
+            kr: "셰익스피어 희곡부터 현대 스탠드업 코미디까지, 작가들은 엄격한 검열을 피해 아슬아슬한 농담을 슬쩍 끼워 넣으려 교묘한 말장난을 써 왔습니다."
+          },
+          {
+            en: "What makes this style of humor so irresistible is the unspoken complicity between the speaker and the listener.",
+            kr: "이 유머 스타일이 그토록 매력적인 이유는 화자와 청자 사이에 흐르는 은밀한 공모감 때문입니다."
+          },
+          {
+            en: "If someone blushes or chuckles, they have just confessed that their own imagination did all the dirty work.",
+            kr: "누군가 얼굴을 붉히거나 피식 웃는다면, 자기 머릿속 상상력이 모든 야릇한 해석을 해냈다고 자백한 셈이죠."
+          },
+          {
+            en: "Mastering this witty ambiguity lets you stay impeccably polite on the surface while keeping the conversation deliciously entertaining.",
+            kr: "이 재치 있는 모호함을 익히면 겉으로는 완벽히 예의 바르게 유지하면서도 대화를 아찔할 만큼 흥미롭게 이끌 수 있습니다."
+          }
+        ]
+      },
+      {
+        id: 'd1',
+        mode: 'dialogue',
+        level: 'beginner',
+        category: '일상회화',
+        duration: '약 1분 15초',
+        youtubeId: '4EtXW3nnfPI',
+        title: 'Ordering Coffee Without Awkward Silences',
+        subtitle: '해외 카페에서 당황하지 않고 자연스럽게 주문하는 2인 실전 대화',
+        sentences: [
+          {
+            speaker: 'Barista',
+            en: "Hey there! What can I get started for you this morning?",
+            kr: "안녕하세요! 오늘 아침 어떤 걸로 준비해 드릴까요?"
+          },
+          {
+            speaker: 'You',
+            en: "Hi! Could I get an iced oat milk latte, please? Not too sweet.",
+            kr: "안녕하세요! 아이스 오트 밀크 라떼 한 잔 주시겠어요? 너무 달지 않게요."
+          },
+          {
+            speaker: 'Barista',
+            en: "Sure thing. Would you like a medium or a large? And any room for extra milk?",
+            kr: "물론이죠. 미디엄으로 드릴까요, 라지로 드릴까요? 우유 추가할 공간은 남겨드릴까요?"
+          },
+          {
+            speaker: 'You',
+            en: "Medium is great, thanks. Oh, and do you happen to have any fresh croissants left?",
+            kr: "미디엄으로 좋아요, 감사합니다. 아, 혹시 갓 구운 크루아상 남은 거 있나요?"
+          },
+          {
+            speaker: 'Barista',
+            en: "You are in luck—just one left! I will warm it up for you right away.",
+            kr: "운이 좋으시네요, 딱 하나 남았어요! 바로 따뜻하게 데워 드릴게요."
+          }
+        ]
+      },
+      {
+        id: 'd2',
+        mode: 'dialogue',
+        level: 'intermediate',
+        category: '유머/연애',
+        duration: '약 1분 30초',
+        youtubeId: 'sHFse8a8uik',
+        title: 'First Date Banter: Dodging the Awkward Ex Question',
+        subtitle: '첫 데이트에서 어색한 전 애인 질문을 재치 있게 넘기는 2인 대화',
+        sentences: [
+          {
+            speaker: 'Alex',
+            en: "So, I have to ask—how long have you been single, or is that too bold for a first drink?",
+            kr: "저기, 꼭 물어봐야겠는데요. 솔로 된 지 얼마나 되셨어요? 아니면 첫 잔부터 너무 돌직구인가요?"
+          },
+          {
+            speaker: 'Sam',
+            en: "Bold, definitely, but I respect the courage. About a year—long enough to forget my ex's Netflix password.",
+            kr: "확실히 돌직구지만 용기는 인정할게요. 1년쯤 됐어요. 전 애인 넷플릭스 비밀번호를 까먹을 만큼은 충분한 시간이죠."
+          },
+          {
+            speaker: 'Alex',
+            en: "Ouch, losing free Netflix is always the hardest part of any breakup.",
+            kr: "아이고, 공짜 넷플릭스를 잃는 게 항상 이별에서 제일 힘든 부분이죠."
+          },
+          {
+            speaker: 'Sam',
+            en: "Right? Emotional healing takes weeks, but paying for my own subscription still hurts.",
+            kr: "그렇죠? 마음 치유는 몇 주면 되는데, 제 돈 내고 구독하는 건 아직도 쓰라려요."
+          },
+          {
+            speaker: 'Alex',
+            en: "Well, if this date goes well, maybe I can offer you a spot on my family plan someday.",
+            kr: "음, 오늘 데이트가 잘 풀리면 언젠가 제 가족 요금제 한 자리 내어드릴 수도 있겠네요."
+          }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+       2. 내장 영한 사전 (발음기호 + 품사 + 뜻 + 예문)
+    ===================================================================== */
+    const BUILTIN_DICT = {
+      noticed: { ipa: '/ˈnoʊ.tɪst/', pos: '동사', meaning: '눈치채다, 알아차리다', nuance: 'notice의 과거/과거분사. 무심코 보다가 어떤 사실을 인지할 때 씁니다.', example: 'I noticed a subtle smile on her face.' },
+      psychologists: { ipa: '/saɪˈkɑː.lə.dʒɪsts/', pos: '명사', meaning: '심리학자들', nuance: '인간의 마음과 행동을 연구하는 전문가.', example: 'Psychologists study how habits shape our lives.' },
+      romantic: { ipa: '/roʊˈmæn.tɪk/', pos: '형용사', meaning: '로맨틱한, 낭만적인', nuance: '사랑이나 감성적인 분위기를 표현할 때 자주 쓰입니다.', example: 'They had a romantic dinner by the river.' },
+      struggle: { ipa: '/ˈstrʌɡ.əl/', pos: '동사', meaning: '애쓰다, 버거워하다', nuance: '어려운 일을 해내려고 힘겹게 노력하는 뉘앙스.', example: 'I struggle to wake up early on Mondays.' },
+      intense: { ipa: '/ɪnˈtens/', pos: '형용사', meaning: '강렬한, 극심한', nuance: '감정이나 감각, 집중도가 매우 높을 때 사용합니다.', example: 'The movie had an intense ending.' },
+      pleasure: { ipa: '/ˈpleʒ.ər/', pos: '명사', meaning: '기쁨, 쾌감, 즐거움', nuance: '감각적·정서적 만족감을 폭넓게 나타냅니다.', example: 'It was a real pleasure meeting you.' },
+      terrifying: { ipa: '/ˈter.ə.faɪ.ɪŋ/', pos: '형용사', meaning: '무서운, 공포스러운', nuance: 'scary보다 훨씬 강한 공포나 충격을 줄 때 씁니다.', example: 'Speaking in front of thousands felt terrifying.' },
+      emergency: { ipa: '/ɪˈmɜːr.dʒən.si/', pos: '명사', meaning: '비상사태, 긴급 상황', nuance: '당장 대처해야 하는 급박한 상황.', example: 'Call this number in case of an emergency.' },
+      triggers: { ipa: '/ˈtrɪɡ.ərz/', pos: '동사', meaning: '유발하다, 촉발시키다', nuance: '방아쇠(trigger)를 당기듯 어떤 반응을 즉각 일으킬 때 씁니다.', example: 'Certain songs trigger vivid childhood memories.' },
+      stimulates: { ipa: '/ˈstɪm.jə.leɪts/', pos: '동사', meaning: '자극하다, 활성화하다', nuance: '신체 기관이나 뇌, 대화를 활발하게 깨울 때 사용.', example: 'Light exercise stimulates blood circulation.' },
+      digestive: { ipa: '/daɪˈdʒes.tɪv/', pos: '형용사', meaning: '소화의, 소화기관의', nuance: 'digest(소화하다)에서 파생된 의학/생활 단어.', example: 'Yogurt is great for your digestive system.' },
+      cheesy: { ipa: '/ˈtʃiː.zi/', pos: '형용사', meaning: '오글거리는, 유치한, 진부한', nuance: '너무 뻔하고 느끼해서 웃음이 나오는 농담이나 멘트에 딱 맞는 표현.', example: 'He told a cheesy joke that still made everyone laugh.' },
+      pickup: { ipa: '/ˈpɪk.ʌp/', pos: '명사', meaning: '작업(멘트), 픽업', nuance: 'pickup line은 이성에게 호감을 표현하며 건네는 작업 멘트를 뜻합니다.', example: 'That was the worst pickup line I have ever heard.' },
+      flirting: { ipa: '/ˈflɜːr.tɪŋ/', pos: '명사/동사', meaning: '플러팅, 가벼운 유혹', nuance: '진지하기보다 장난스럽고 설레게 호감을 표현하는 행동.', example: 'They spent the whole evening flirting over cocktails.' },
+      shamelessly: { ipa: '/ˈʃeɪm.ləs.li/', pos: '부사', meaning: '뻔뻔하게, 부끄럼 없이', nuance: '유머러스하게 당당함을 강조할 때도 자주 씁니다.', example: 'He shamelessly stole the last slice of pizza.' },
+      corny: { ipa: '/ˈkɔːr.ni/', pos: '형용사', meaning: '유치한, 썰렁한, 촌스러운', nuance: 'cheesy와 비슷하게 뻔하고 오글거리는 유머를 뜻합니다.', example: 'My dad loves telling corny jokes at dinner.' },
+      cheeky: { ipa: '/ˈtʃiː.ki/', pos: '형용사', meaning: '짓궂은, 뻔뻔하지만 귀여운', nuance: '영국식 영어에서 아주 자주 쓰이며, 밉지 않은 장난기를 뜻합니다.', example: 'She gave him a cheeky grin before leaving.' },
+      awkward: { ipa: '/ˈɔːk.wərd/', pos: '형용사', meaning: '어색한, 민망한', nuance: '분위기가 서먹하거나 어쩔 줄 모를 때 가장 흔히 쓰는 단어.', example: 'There was an awkward silence in the elevator.' },
+      prioritize: { ipa: '/praɪˈɔːr.ə.taɪz/', pos: '동사', meaning: '우선순위를 두다', nuance: '여러 일 중 가장 중요한 것을 먼저 처리할 때 사용.', example: 'You need to prioritize your sleep.' },
+      blunder: { ipa: '/ˈblʌn.dər/', pos: '명사', meaning: '어처구니없는 실수, 실책', nuance: 'mistake보다 조금 더 민망하고 큰 실수.', example: 'Calling the boss by the wrong name was a huge blunder.' },
+      cringing: { ipa: '/ˈkrɪn.dʒɪŋ/', pos: '동사', meaning: '오글거려하다, 움찔하다(이불킥하다)', nuance: '민망한 기억 때문에 몸이 절로 움츠러드는 느낌.', example: 'I am still cringing at my old social media posts.' },
+      aristocrats: { ipa: '/əˈrɪs.tə.kræts/', pos: '명사', meaning: '귀족들', nuance: '역사적 상류 계층을 가리킬 때 사용.', example: 'European aristocrats set the fashion trends.' },
+      intimidating: { ipa: '/ɪnˈtɪm.ə.deɪ.tɪŋ/', pos: '형용사', meaning: '위압적인, 주눅 들게 하는', nuance: '상대방을 기죽게 만들 정도로 강렬하거나 카리스마 있는 인상.', example: 'The tall marble building looked intimidating.' },
+      obsessed: { ipa: '/əbˈsest/', pos: '형용사', meaning: '집착하는, 푹 빠진', nuance: '일상에서 "완전 꽂혔어"라는 긍정적/유쾌한 뜻으로도 많이 씁니다.', example: 'I am totally obsessed with this new café.' },
+      wobble: { ipa: '/ˈwɑː.bəl/', pos: '동사', meaning: '뒤뚱거리다, 흔들리다', nuance: '균형을 잃고 좌우로 위태롭게 흔들리는 모습.', example: 'The table began to wobble on the uneven floor.' },
+      entendre: { ipa: '/ɑːnˈtɑːn.drə/', pos: '명사', meaning: '(이중적) 의미, 해석', nuance: 'double entendre 형태로 쓰여 순수한 뜻과 야릇한 뜻이 겹치는 말장난을 뜻합니다.', example: 'British sitcoms are famous for their clever double entendres.' },
+      naughty: { ipa: '/ˈnɔː.ti/', pos: '형용사', meaning: '짓궂은, 야릇한, 버릇없는', nuance: '아이에게는 장난꾸러기, 성인 대화에서는 아슬아슬하고 야한 유머를 뜻합니다.', example: 'He whispered a naughty joke that made her laugh.' },
+      risqué: { ipa: '/rɪˈskeɪ/', pos: '형용사', meaning: '아슬아슬한, 외설적인', nuance: '프랑스어 유래. 품위를 살짝 넘나드는 성인 유머에 씁니다.', example: 'The comedian is known for his risqué humor.' },
+      complicity: { ipa: '/kəmˈplɪs.ə.ti/', pos: '명사', meaning: '공모, 은밀한 공감대', nuance: '원래는 공범이란 뜻이지만, 대화에서는 둘만 아는 찌릿한 공감감을 뜻합니다.', example: 'They shared a glance of playful complicity.' },
+      ambiguity: { ipa: '/ˌæm.bɪˈɡjuː.ə.ti/', pos: '명사', meaning: '모호함, 중의성', nuance: '두 가지 이상으로 해석될 여지가 있는 상태.', example: 'The poem thrives on its deliberate ambiguity.' },
+      banter: { ipa: '/ˈbæn.tər/', pos: '명사', meaning: '재치 있는 농담 따먹기, 티키타카', nuance: '친한 사이나 데이트에서 주고받는 유쾌한 말장난.', example: 'Their witty banter made the first date fly by.' },
+      bold: { ipa: '/boʊld/', pos: '형용사', meaning: '대담한, 과감한', nuance: '망설임 없이 당당하게 던지는 질문이나 행동.', example: 'That was a bold move to ask her out right away.' },
+      subscription: { ipa: '/səbˈskrɪp.ʃən/', pos: '명사', meaning: '구독(권)', nuance: '넷플릭스, 유튜브 등 매달 결제하는 서비스 구독.', example: 'I forgot to cancel my free trial subscription.' }
+    };
+
+    /* =====================================================================
+       3. 전역 앱 상태 및 자동 저장(localStorage) 관리
+    ===================================================================== */
+    const STORAGE_KEY = 'lingoclip_state_v4';
+
+    let state = {
+      level: 'intermediate',          // beginner | intermediate | advanced
+      mode: 'passage',                // passage | dialogue
+      activeTab: 'study',             // study | library | vocab | stats
+      currentLessonId: 'p3',
+      currentSentenceIdx: 0,
+      speed: 1.0,
+      subMode: 'both',                // both | en | blind
+      fontSize: 16,                   // 12 ~ 28 (학습란 지문 전용)
+      vocab: [],                      // [{ word, ipa, pos, meaning, nuance, example }]
+      customLessons: [],              // AI 생성 지문 목록
+      lessonHistory: ['p3'],          // 이전 주제 이동용 히스토리 스택
+      studyLogs: {},                  // { 'YYYY-MM-DD': seconds }
+      dailyGoalMin: 15,
+      chartUnit: 'day',               // day | week | month
+      userApiKey: '',
+      pronunciationStats: {}          // { 'lessonId_idx': { score, transcript } }
+    };
+
+    // 런타임 전용 상태 (세션 내 메모리 유지)
+    let isPlayingAll = false;
+    let loopingIdx = null;
+    let activeDictEntry = null;
+    let flashcardMode = false;
+    let flashcardIdx = 0;
+    let selectedLibCategory = '전체';
+    let deferredInstallPrompt = null;
+    let resetConfirmPending = false;
+
+    // 녹음 및 음성인식 런타임 상태
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let activeStream = null;
+    let recognition = null;
+    let recordingIdx = null;
+    let interimTranscript = '';
+    let finalTranscript = '';
+    let sessionRecordings = {}; // { 'lessonId_idx': { audioUrl, transcript, score, diffHtml } }
+    let currentPlayingAudio = null;
+
+    /* =====================================================================
+       4. 초기화 & PWA 매니페스트 동적 등록
+    ===================================================================== */
+    function initApp() {
+      loadState();
+      registerDynamicPwaManifest();
+      applyFontSize();
+      updateHeaderUI();
+      renderCurrentLesson();
+      renderLibrary();
+      renderVocab();
+      renderStats();
+      startStudyTimeTracker();
+      setupInstallPromptListener();
+
+      // 페이지 닫기/백그라운드 전환 시 즉시 저장
+      window.addEventListener('beforeunload', saveState);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          saveState();
+          stopAllAudio();
+        }
+      });
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+          if (!Array.isArray(state.lessonHistory) || state.lessonHistory.length === 0) {
+            state.lessonHistory = [state.currentLessonId];
+          }
+          if (!state.studyLogs || typeof state.studyLogs !== 'object') {
+            state.studyLogs = {};
+          }
+          if (!state.pronunciationStats || typeof state.pronunciationStats !== 'object') {
+            state.pronunciationStats = {};
+          }
+        }
+      } catch (e) {
+        // 로컬 파일 정책 등으로 localStorage 접근 불가 시 메모리 모드로 안전 동작
+      }
+      document.getElementById('api-key-input').value = state.userApiKey || '';
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // 저장 실패 시 무시
+      }
+    }
+
+    function registerDynamicPwaManifest() {
+      try {
+        const manifest = {
+          name: 'LingoClip 영어 학습 앱',
+          short_name: 'LingoClip',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#f8fafc',
+          theme_color: '#4f46e5',
+          icons: [
+            {
+              src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="44" fill="#4f46e5"/><text x="96" y="124" font-size="96" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold">L</text></svg>'),
+              sizes: '192x192',
+              type: 'image/svg+xml'
+            }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = url;
+        document.head.appendChild(link);
+      } catch (e) {}
+    }
+
+    function setupInstallPromptListener() {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('pwa-install-btn');
+        if (btn) btn.classList.remove('hidden');
+      });
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) {
+        showToast('브라우저 메뉴에서 "홈 화면에 추가"를 눌러주세요.');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+    }
+
+    /* =====================================================================
+       5. 데이터 헬퍼
+    ===================================================================== */
+    function getAllLessons() {
+      return [...state.customLessons, ...BUILTIN_LESSONS];
+    }
+
+    function getCurrentLesson() {
+      const all = getAllLessons();
+      return all.find(l => l.id === state.currentLessonId) || all[0];
+    }
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatMinutes(totalSec) {
+      const mins = Math.floor(totalSec / 60);
+      if (mins < 60) return `${mins}분`;
+      const h = Math.floor(mins / 60);
+      const rem = mins % 60;
+      return rem > 0 ? `${h}시간 ${rem}분` : `${h}시간`;
+    }
+
+    /* =====================================================================
+       6. UI 전환 (탭, 레벨, 모드, 글자 크기)
+    ===================================================================== */
+    function switchTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      updateHeaderUI();
+      if (tab === 'library') renderLibrary();
+      if (tab === 'vocab') renderVocab();
+      if (tab === 'stats') renderStats();
+    }
+
+    function setLevel(lvl) {
+      state.level = lvl;
+      // 현재 모드와 레벨에 맞는 지문 자동 선택
+      const match = getAllLessons().find(l => l.mode === state.mode && l.level === lvl)
+        || getAllLessons().find(l => l.level === lvl);
+      if (match && match.id !== state.currentLessonId) {
+        selectLesson(match.id, true);
+      } else {
+        updateHeaderUI();
+        renderLibrary();
+        saveState();
+      }
+      showToast(`학습 수준을 ${levelLabel(lvl)}로 변경했습니다.`);
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      const match = getAllLessons().find(l => l.mode === mode && l.level === state.level)
+        || getAllLessons().find(l => l.mode === mode);
+      if (match) {
+        selectLesson(match.id, true);
+      }
+      updateHeaderUI();
+      renderLibrary();
+      saveState();
+      showToast(mode === 'passage' ? '1~2분 지문 모드로 전환했습니다.' : '2인 대화 모드로 전환했습니다.');
+    }
+
+    function selectLesson(lessonId, pushHistory = true) {
+      stopAllAudio();
+      stopRecordingIfActive();
+
+      const lesson = getAllLessons().find(l => l.id === lessonId);
+      if (!lesson) return;
+
+      if (pushHistory && state.currentLessonId && state.currentLessonId !== lessonId) {
+        // 중복 연속 방지
+        if (state.lessonHistory[state.lessonHistory.length - 1] !== state.currentLessonId) {
+          state.lessonHistory.push(state.currentLessonId);
+        }
+        state.lessonHistory.push(lessonId);
+        if (state.lessonHistory.length > 30) state.lessonHistory.shift();
+      }
+
+      state.currentLessonId = lesson.id;
+      state.mode = lesson.mode;
+      state.level = lesson.level;
+      state.currentSentenceIdx = 0;
+      saveState();
+
+      updateHeaderUI();
+      renderCurrentLesson();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateHeaderUI() {
+      // 레벨 버튼 스타일
+      ['beginner', 'intermediate', 'advanced'].forEach(lvl => {
+        const el = document.getElementById(`lvl-${lvl}`);
+        if (!el) return;
+        if (state.level === lvl) {
+          el.className = 'lvl-btn px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-xs transition';
+        } else {
+          el.className = 'lvl-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+        }
+      });
+
+      // 탭 스타일 & 섹션 표시
+      ['study', 'library', 'vocab', 'stats'].forEach(tab => {
+        const btn = document.getElementById(`tab-${tab}`);
+        const view = document.getElementById(`view-${tab}`);
+        if (state.activeTab === tab) {
+          btn.className = 'nav-tab flex-1 sm:flex-none px-4 py-2.5 text-xs sm:text-sm font-extrabold border-b-2 border-indigo-600 text-indigo-600 transition whitespace-nowrap';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'nav-tab flex-1 sm:flex-none px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition whitespace-nowrap';
+          view.classList.add('hidden');
+        }
+      });
+
+      // 모드 버튼 스타일
+      ['passage', 'dialogue'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}`);
+        if (!btn) return;
+        if (state.mode === m) {
+          btn.className = 'mode-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-xs transition';
+        } else {
+          btn.className = 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+        }
+      });
+
+      // 자막 모드 버튼
+      ['both', 'en', 'blind'].forEach(s => {
+        const btn = document.getElementById(`sub-${s}`);
+        if (!btn) return;
+        if (state.subMode === s) {
+          btn.className = 'sub-btn px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-xs transition';
+        } else {
+          btn.className = 'sub-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+        }
+      });
+
+      // 배속 & 단어장 배지 & AI 모드 표시
+      document.getElementById('speed-btn').textContent = `${state.speed}x`;
+      document.getElementById('vocab-badge').textContent = state.vocab.length;
+      const aiInd = document.getElementById('ai-mode-indicator');
+      if (aiInd) aiInd.textContent = state.mode === 'passage' ? '1~2분 지문 모드' : '2인 대화 모드';
+    }
+
+    function levelLabel(lvl) {
+      if (lvl === 'beginner') return '초급 A1-A2';
+      if (lvl === 'intermediate') return '중급 B1-B2';
+      return '고급 C1-C2';
+    }
+
+    // 학습란 전용 글자 크기 조절 (다른 UI 틀 유지)
+    function changeFontSize(delta) {
+      state.fontSize = Math.min(28, Math.max(12, state.fontSize + delta));
+      applyFontSize();
+      saveState();
+    }
+
+    function resetFontSize() {
+      state.fontSize = 16;
+      applyFontSize();
+      saveState();
+      showToast('지문 글자 크기를 기본값(16px)으로 되돌렸습니다.');
+    }
+
+    function applyFontSize() {
+      document.documentElement.style.setProperty('--passage-font-size', `${state.fontSize}px`);
+      const disp = document.getElementById('font-size-display');
+      if (disp) disp.textContent = `${state.fontSize}px`;
+    }
+
+    function setSubMode(mode) {
+      state.subMode = mode;
+      saveState();
+      updateHeaderUI();
+      renderCurrentLesson();
+    }
+
+    function cycleSpeed() {
+      const speeds = [0.75, 0.9, 1.0, 1.15, 1.25];
+      const next = speeds[(speeds.indexOf(state.speed) + 1) % speeds.length];
+      state.speed = next;
+      saveState();
+      updateHeaderUI();
+      showToast(`재생 속도를 ${next}x로 설정했습니다.`);
+    }
+
+    /* =====================================================================
+       7. 학습실 렌더링 (원터치 단어 + 문장별 녹음/원어민 발음 비교 UI)
+    ===================================================================== */
+    function renderCurrentLesson() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+
+      document.getElementById('lesson-level-badge').textContent = levelLabel(lesson.level);
+      document.getElementById('lesson-cat-badge').textContent = lesson.category || '지식/유머';
+      document.getElementById('lesson-duration-badge').textContent = `⏱️ ${lesson.duration || '약 1분 30초'}`;
+      document.getElementById('lesson-title').textContent = lesson.title;
+      document.getElementById('lesson-subtitle').textContent = lesson.subtitle || '';
+
+      // 유튜브 링크 설정
+      const ytLink = document.getElementById('youtube-external-link');
+      const ytBtn = document.getElementById('toggle-video-btn');
+      const ytWrapper = document.getElementById('video-wrapper');
+      const ytIframe = document.getElementById('youtube-iframe');
+
+      if (lesson.youtubeId) {
+        ytBtn.classList.remove('hidden');
+        ytLink.href = `https://www.youtube.com/watch?v=${lesson.youtubeId}`;
+        ytLink.textContent = '유튜브에서 보기 ↗';
+        if (!ytWrapper.classList.contains('hidden')) {
+          ytIframe.src = `https://www.youtube.com/embed/${lesson.youtubeId}`;
+        }
+      } else {
+        ytBtn.classList.add('hidden');
+        ytWrapper.classList.add('hidden');
+        ytIframe.src = '';
+        ytLink.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.title + ' english')}`;
+        ytLink.textContent = '관련 유튜브 검색 ↗';
+      }
+
+      // 이어 듣기 버튼 라벨
+      const playLabel = document.getElementById('play-all-label');
+      if (!isPlayingAll) {
+        playLabel.textContent = state.currentSentenceIdx > 0
+          ? `#${state.currentSentenceIdx + 1}번 문장부터 이어 듣기`
+          : '처음부터 연속 듣기';
+      }
+
+      // 문장 리스트 렌더링
+      const container = document.getElementById('sentences-container');
+      container.innerHTML = '';
+
+      const savedWordSet = new Set(state.vocab.map(v => v.word.toLowerCase()));
+
+      lesson.sentences.forEach((sent, idx) => {
+        const isActive = idx === state.currentSentenceIdx;
+        const isRecordingThis = recordingIdx === idx;
+        const recKey = `${lesson.id}_${idx}`;
+        const recData = sessionRecordings[recKey] || null;
+        const savedScoreData = state.pronunciationStats[recKey] || null;
+
+        const card = document.createElement('div');
+        card.id = `sentence-card-${idx}`;
+        card.className = `rounded-2xl border p-4 transition-all ${
+          isActive
+            ? 'bg-indigo-50/50 border-indigo-300 shadow-sm ring-1 ring-indigo-200'
+            : 'bg-white border-slate-200/80 hover:border-slate-300'
+        }`;
+
+        // 상단 행: 문장 번호/화자 + 원어민 듣기 / 반복 / 녹음 버튼
+        const topBar = document.createElement('div');
+        topBar.className = 'flex flex-wrap items-center justify-between gap-2 mb-2.5';
+
+        const leftMeta = document.createElement('div');
+        leftMeta.className = 'flex items-center gap-2';
+        leftMeta.innerHTML = `
+          <button onclick="jumpToSentence(${idx})" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${
+            isActive ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }">#${idx + 1}</button>
+          ${sent.speaker ? `<span class="px-2 py-0.5 rounded-lg bg-violet-100 text-violet-700 text-[11px] font-bold">${escapeHtml(sent.speaker)}</span>` : ''}
+          ${savedScoreData ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${scoreBadgeClass(savedScoreData.score)}">발음 ${savedScoreData.score}%</span>` : ''}
+        `;
+
+        const rightActions = document.createElement('div');
+        rightActions.className = 'flex items-center gap-1.5';
+        rightActions.innerHTML = `
+          <button onclick="playNativeSentence(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-700 text-xs font-bold transition active:scale-95" title="원어민 발음 듣기">
+            <span>🔊</span><span>원어민</span>
+          </button>
+          <button onclick="toggleLoopSentence(${idx})" class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+            loopingIdx === idx ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+          }" title="이 문장 구간 반복">
+            🔁
+          </button>
+          <button onclick="toggleRecordSentence(${idx})" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+            isRecordingThis
+              ? 'bg-rose-600 text-white recording-pulse'
+              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+          }" title="내 발음 녹음 후 원어민과 비교">
+            <span>${isRecordingThis ? '⏹️' : '🎙️'}</span>
+            <span>${isRecordingThis ? '중지' : '녹음'}</span>
+          </button>
+        `;
+
+        topBar.appendChild(leftMeta);
+        topBar.appendChild(rightActions);
+        card.appendChild(topBar);
+
+        // 영어 지문 (클릭 가능한 단어 토큰화)
+        const enBox = document.createElement('div');
+        enBox.className = `passage-en-text font-semibold text-slate-900 select-none ${
+          state.subMode === 'blind' ? 'blur-sm hover:blur-none transition cursor-pointer' : ''
+        }`;
+        enBox.innerHTML = tokenizeEnglishSentence(sent.en, savedWordSet);
+        card.appendChild(enBox);
+
+        // 한국어 해석
+        if (state.subMode === 'both') {
+          const krBox = document.createElement('p');
+          krBox.className = 'passage-kr-text text-slate-500 mt-2 font-normal';
+          krBox.textContent = sent.kr;
+          card.appendChild(krBox);
+        }
+
+        // 녹음 진행 중 실시간 표시 영역
+        if (isRecordingThis) {
+          const liveRecBox = document.createElement('div');
+          liveRecBox.className = 'mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2';
+          liveRecBox.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping shrink-0"></span>
+              <span class="text-xs font-bold text-rose-700 truncate" id="live-rec-text-${idx}">
+                ${interimTranscript ? `"${escapeHtml(interimTranscript)}"` : '영어 문장을 따라 읽어보세요... (다 읽으면 중지 탭)'}
+              </span>
+            </div>
+            <button onclick="toggleRecordSentence(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">완료</button>
+          `;
+          card.appendChild(liveRecBox);
+        }
+
+        // 녹음 완료 후: 내 발음 vs 원어민 발음 비교 패널
+        if (recData && !isRecordingThis) {
+          const compBox = document.createElement('div');
+          compBox.className = 'mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2.5';
+
+          compBox.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold text-slate-800">🎧 발음 비교 결과</span>
+                ${recData.score !== null
+                  ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${scoreBadgeClass(recData.score)}">일치도 ${recData.score}%</span>`
+                  : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700">오디오 비교 가능</span>`
+                }
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="playNativeSentence(${idx})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-indigo-50 text-slate-700 text-[11px] font-bold transition">
+                  🔊 원어민
+                </button>
+                <button onclick="playMyRecording('${recKey}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 text-emerald-700 text-[11px] font-bold transition">
+                  ▶️ 내 발음
+                </button>
+                <button onclick="compareNativeAndMine(${idx}, '${recKey}')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">
+                  🔁 번갈아 비교
+                </button>
+              </div>
+            </div>
+
+            ${recData.diffHtml ? `
+              <div class="text-xs space-y-1.5 pt-2 border-t border-slate-200/70">
+                <div>
+                  <span class="font-bold text-slate-500 mr-1">단어별 분석:</span>
+                  <span class="leading-relaxed">${recData.diffHtml}</span>
+                </div>
+                <div class="text-slate-600">
+                  <span class="font-bold text-slate-500 mr-1">인식된 내 발음:</span>
+                  <span class="italic">"${escapeHtml(recData.transcript || '음성이 뚜렷하게 인식되지 않았습니다')}"</span>
+                </div>
+                <p class="text-[11px] text-slate-400">※ 빨간색 단어를 탭하면 원어민 발음을 바로 들을 수 있어요.</p>
+              </div>
+            ` : `
+              <p class="text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
+                현재 브라우저에서는 음성 텍스트 분석이 제한되어 있지만, <strong>[🔁 번갈아 비교]</strong> 버튼으로 원어민 발음과 내 녹음 음성을 바로 비교해 들으실 수 있습니다.
+              </p>
+            `}
+          `;
+          card.appendChild(compBox);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function scoreBadgeClass(score) {
+      if (score >= 80) return 'bg-emerald-100 text-emerald-800';
+      if (score >= 55) return 'bg-amber-100 text-amber-800';
+      return 'bg-rose-100 text-rose-700';
+    }
+
+    function tokenizeEnglishSentence(sentence, savedWordSet) {
+      // 영단어와 문장부호를 분리해 각 단어에 클릭 이벤트 바인딩
+      return sentence.replace(/([A-Za-zÀ-ÿ]+(?:['’][A-Za-z]+)?)/g, (match) => {
+        const clean = match.toLowerCase().replace(/^['’]+|['’]+$/g, '');
+        const savedCls = savedWordSet.has(clean) ? ' saved-word' : '';
+        const safeWord = match.replace(/'/g, "\\'");
+        const safeSentence = sentence.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        return `<span class="word-token${savedCls}" onclick="openWordDict('${safeWord}', '${safeSentence}')">${match}</span>`;
+      });
+    }
+
+    function toggleVideoPlayer() {
+      const lesson = getCurrentLesson();
+      const wrapper = document.getElementById('video-wrapper');
+      const iframe = document.getElementById('youtube-iframe');
+      const txt = document.getElementById('toggle-video-text');
+
+      if (wrapper.classList.contains('hidden')) {
+        wrapper.classList.remove('hidden');
+        iframe.src = `https://www.youtube.com/embed/${lesson.youtubeId}`;
+        txt.textContent = '유튜브 영상 닫기';
+      } else {
+        wrapper.classList.add('hidden');
+        iframe.src = '';
+        txt.textContent = '관련 유튜브 영상 열기';
+      }
+    }
+
+    /* =====================================================================
+       8. TTS 원어민 재생 & 연속 재생 & 구간 반복
+    ===================================================================== */
+    function stopAllAudio() {
+      isPlayingAll = false;
+      loopingIdx = null;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (currentPlayingAudio) {
+        currentPlayingAudio.pause();
+        currentPlayingAudio = null;
+      }
+      const playIcon = document.getElementById('play-all-icon');
+      const playLabel = document.getElementById('play-all-label');
+      if (playIcon) playIcon.textContent = '▶';
+      if (playLabel) {
+        playLabel.textContent = state.currentSentenceIdx > 0
+          ? `#${state.currentSentenceIdx + 1}번 문장부터 이어 듣기`
+          : '처음부터 연속 듣기';
+      }
+    }
+
+    function speakText(text, lang = 'en-US', onEndCallback = null) {
+      if (!('speechSynthesis' in window)) {
+        showToast('이 브라우저는 음성 합성을 지원하지 않습니다.');
+        if (onEndCallback) onEndCallback();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang;
+      utter.rate = state.speed;
+      utter.pitch = 1.0;
+
+      // 가능한 자연스러운 영어 원어민 음성 우선 선택
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find(v => v.lang === lang && /Google|Samantha|Daniel|Natural|Enhanced/i.test(v.name))
+        || voices.find(v => v.lang.startsWith(lang.split('-')[0]));
+      if (preferred) utter.voice = preferred;
+
+      utter.onend = () => {
+        if (onEndCallback) onEndCallback();
+      };
+      utter.onerror = () => {
+        if (onEndCallback) onEndCallback();
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function jumpToSentence(idx) {
+      stopAllAudio();
+      state.currentSentenceIdx = idx;
+      saveState();
+      renderCurrentLesson();
+      playNativeSentence(idx);
+    }
+
+    function playNativeSentence(idx) {
+      const lesson = getCurrentLesson();
+      if (!lesson || !lesson.sentences[idx]) return;
+      isPlayingAll = false;
+      state.currentSentenceIdx = idx;
+      saveState();
+      renderCurrentLesson();
+      speakText(lesson.sentences[idx].en, 'en-US');
+    }
+
+    function toggleLoopSentence(idx) {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+      if (loopingIdx === idx) {
+        stopAllAudio();
+        renderCurrentLesson();
+        showToast('구간 반복을 중지했습니다.');
+        return;
+      }
+      stopAllAudio();
+      loopingIdx = idx;
+      state.currentSentenceIdx = idx;
+      saveState();
+      renderCurrentLesson();
+      showToast(`#${idx + 1}번 문장을 반복 재생합니다.`);
+
+      const loopPlay = () => {
+        if (loopingIdx !== idx) return;
+        speakText(lesson.sentences[idx].en, 'en-US', () => {
+          if (loopingIdx === idx) {
+            setTimeout(loopPlay, 700);
+          }
+        });
+      };
+      loopPlay();
+    }
+
+    function toggleContinuousPlay() {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+
+      if (isPlayingAll) {
+        stopAllAudio();
+        renderCurrentLesson();
+        return;
+      }
+
+      stopAllAudio();
+      isPlayingAll = true;
+      document.getElementById('play-all-icon').textContent = '⏸';
+      document.getElementById('play-all-label').textContent = '연속 듣기 일시정지';
+
+      const playNext = (idx) => {
+        if (!isPlayingAll) return;
+        if (idx >= lesson.sentences.length) {
+          stopAllAudio();
+          state.currentSentenceIdx = 0;
+          saveState();
+          renderCurrentLesson();
+          showToast('지문 끝까지 들었습니다! 아래에서 다음 토픽을 선택해 보세요.');
+          return;
+        }
+        state.currentSentenceIdx = idx;
+        saveState();
+        renderCurrentLesson();
+
+        const cardEl = document.getElementById(`sentence-card-${idx}`);
+        if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        speakText(lesson.sentences[idx].en, 'en-US', () => {
+          if (isPlayingAll) {
+            setTimeout(() => playNext(idx + 1), 450);
+          }
+        });
+      };
+
+      playNext(state.currentSentenceIdx);
+    }
+
+    /* =====================================================================
+       9. 문장별 내 발음 녹음 & 원어민 발음 비교 (MediaRecorder + Web Speech STT)
+    ===================================================================== */
+    async function toggleRecordSentence(idx) {
+      // 이미 녹음 중인 문장을 다시 누르면 종료
+      if (recordingIdx === idx) {
+        stopRecordingIfActive();
+        return;
+      }
+
+      // 다른 문장 녹음 중이면 먼저 중지
+      if (recordingIdx !== null) {
+        stopRecordingIfActive();
+      }
+
+      stopAllAudio();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('이 브라우저에서는 마이크 녹음을 지원하지 않습니다. (HTTPS 또는 크롬/삼성 인터넷 권장)');
+        return;
+      }
+
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (err) {
+        showToast('마이크 권한을 허용해 주세요. (브라우저 주소창 자물쇠 아이콘에서 허용 가능)');
+        return;
+      }
+
+      const lesson = getCurrentLesson();
+      const targetSentence = lesson.sentences[idx].en;
+      const recKey = `${lesson.id}_${idx}`;
+
+      recordingIdx = idx;
+      state.currentSentenceIdx = idx;
+      interimTranscript = '';
+      finalTranscript = '';
+      audioChunks = [];
+
+      // 1) 오디오 녹음 시작
+      try {
+        mediaRecorder = new MediaRecorder(activeStream);
+      } catch (e) {
+        showToast('녹음기 초기화에 실패했습니다.');
+        cleanupMicStream();
+        recordingIdx = null;
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) audioChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+        const audioUrl = URL.createObjectURL(blob);
+
+        // 기존 URL 메모리 해제
+        if (sessionRecordings[recKey]?.audioUrl) {
+          URL.revokeObjectURL(sessionRecordings[recKey].audioUrl);
+        }
+
+        const spoken = (finalTranscript || interimTranscript).trim();
+        let score = null;
+        let diffHtml = '';
+
+        if (spoken) {
+          const analysis = analyzePronunciationDiff(targetSentence, spoken);
+          score = analysis.score;
+          diffHtml = analysis.diffHtml;
+          state.pronunciationStats[recKey] = { score, transcript: spoken };
+          saveState();
+        }
+
+        sessionRecordings[recKey] = {
+          audioUrl,
+          transcript: spoken,
+          score,
+          diffHtml
+        };
+
+        cleanupMicStream();
+        recordingIdx = null;
+        renderCurrentLesson();
+        showToast(score !== null
+          ? `녹음 완료! 발음 일치도 ${score}% — 번갈아 비교해 들어보세요.`
+          : '녹음 완료! 원어민 발음과 번갈아 비교해 들어보세요.');
+      };
+
+      mediaRecorder.start();
+
+      // 2) Web Speech API 실시간 음성 인식 (지원 브라우저에서 자동 활성화)
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec) {
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = 'en-US';
+          recognition.continuous = true;
+          recognition.interimResults = true;
+
+          recognition.onresult = (event) => {
+            let interim = '';
+            let finalStr = '';
+            for (let i = 0; i < event.results.length; i++) {
+              const res = event.results[i];
+              if (res.isFinal) finalStr += res[0].transcript + ' ';
+              else interim += res[0].transcript;
+            }
+            finalTranscript = finalStr.trim();
+            interimTranscript = (finalStr + interim).trim();
+            const liveEl = document.getElementById(`live-rec-text-${idx}`);
+            if (liveEl && interimTranscript) {
+              liveEl.textContent = `"${interimTranscript}"`;
+            }
+          };
+
+          recognition.onerror = () => {
+            // 인식 오류가 나도 오디오 녹음은 계속 정상 진행
+          };
+
+          recognition.start();
+        } catch (e) {
+          recognition = null;
+        }
+      }
+
+      renderCurrentLesson();
+    }
+
+    function stopRecordingIfActive() {
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+        recognition = null;
+      }
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch (e) {}
+      } else {
+        cleanupMicStream();
+        recordingIdx = null;
+      }
+    }
+
+    function cleanupMicStream() {
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+      }
+    }
+
+    // 원어민 문장과 내 인식 텍스트를 단어 단위로 비교해 일치도 및 컬러 하이라이트 생성
+    function analyzePronunciationDiff(nativeText, spokenText) {
+      const normalize = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const nativeWords = nativeText.split(/\s+/);
+      const spokenSet = new Set(spokenText.split(/\s+/).map(normalize).filter(Boolean));
+
+      let matched = 0;
+      let totalValid = 0;
+
+      const htmlParts = nativeWords.map(rawWord => {
+        const clean = normalize(rawWord);
+        if (!clean) return escapeHtml(rawWord);
+        totalValid++;
+
+        // 완전 일치 또는 앞부분 유사 매칭(시제/복수 경미 차이 완화)
+        const isHit = spokenSet.has(clean) || [...spokenSet].some(sw =>
+          (sw.length >= 4 && clean.length >= 4 && (sw.startsWith(clean.slice(0, 4)) || clean.startsWith(sw.slice(0, 4))))
+        );
+
+        if (isHit) {
+          matched++;
+          return `<span class="inline-block px-1 py-0.5 mr-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">${escapeHtml(rawWord)}</span>`;
+        } else {
+          const safe = rawWord.replace(/[^a-zA-Z']/g, '');
+          return `<button onclick="speakText('${safe}', 'en-US')" class="inline-block px-1 py-0.5 mr-0.5 rounded bg-rose-100 text-rose-700 font-bold underline decoration-dotted hover:bg-rose-200 transition" title="탭해서 원어민 발음 듣기">${escapeHtml(rawWord)}</button>`;
+        }
+      });
+
+      const score = totalValid > 0 ? Math.round((matched / totalValid) * 100) : 0;
+      return { score, diffHtml: htmlParts.join(' ') };
+    }
+
+    function playMyRecording(recKey) {
+      const rec = sessionRecordings[recKey];
+      if (!rec || !rec.audioUrl) {
+        showToast('녹음된 음성이 없습니다. 먼저 녹음해 주세요.');
+        return;
+      }
+      stopAllAudio();
+      currentPlayingAudio = new Audio(rec.audioUrl);
+      currentPlayingAudio.play().catch(() => showToast('오디오 재생에 실패했습니다.'));
+    }
+
+    // 원어민 발음 → 0.4초 휴식 → 내 녹음 발음 순서로 자동 번갈아 재생
+    function compareNativeAndMine(idx, recKey) {
+      const lesson = getCurrentLesson();
+      const rec = sessionRecordings[recKey];
+      if (!lesson || !rec || !rec.audioUrl) {
+        showToast('비교할 녹음 파일이 없습니다.');
+        return;
+      }
+      stopAllAudio();
+      showToast('🔊 1단계: 원어민 발음을 먼저 들려드립니다...');
+      speakText(lesson.sentences[idx].en, 'en-US', () => {
+        setTimeout(() => {
+          showToast('🎙️ 2단계: 내 녹음 발음을 들려드립니다...');
+          currentPlayingAudio = new Audio(rec.audioUrl);
+          currentPlayingAudio.play().catch(() => {});
+        }, 400);
+      });
+    }
+
+    /* =====================================================================
+       10. 맨 끝 주제 이동 버튼 3종 (이전 주제 / 다음 유사 토픽 / 새로운 토픽)
+    ===================================================================== */
+    function handlePrevTopic() {
+      const all = getAllLessons();
+
+      // 히스토리 스택에 이전 항목이 있으면 거기로 이동
+      if (state.lessonHistory.length > 1) {
+        state.lessonHistory.pop(); // 현재 항목 제거
+        const prevId = state.lessonHistory[state.lessonHistory.length - 1];
+        if (all.some(l => l.id === prevId)) {
+          selectLesson(prevId, false);
+          showToast('이전 학습 주제로 돌아왔습니다.');
+          return;
+        }
+      }
+
+      // 히스토리가 없으면 전체 목록에서 이전 인덱스 선택
+      const curIdx = all.findIndex(l => l.id === state.currentLessonId);
+      const prevIdx = (curIdx - 1 + all.length) % all.length;
+      selectLesson(all[prevIdx].id, false);
+      showToast('이전 주제로 이동했습니다.');
+    }
+
+    async function handleNextSimilarTopic() {
+      const cur = getCurrentLesson();
+      const all = getAllLessons();
+
+      // 1) 같은 카테고리 & 현재와 다른 아직 안 본(또는 다음) 토픽 탐색
+      const sameCategory = all.filter(l => l.category === cur.category && l.id !== cur.id);
+      const unvisitedSimilar = sameCategory.find(l => !state.lessonHistory.includes(l.id));
+
+      if (unvisitedSimilar) {
+        selectLesson(unvisitedSimilar.id, true);
+        showToast(`유사 토픽 [${unvisitedSimilar.category}]로 이동했습니다.`);
+        return;
+      }
+
+      // 2) 내장 유사 토픽을 다 봤다면 Gemini AI로 유사 토픽 즉석 생성 시도
+      const btn = document.getElementById('btn-similar-topic');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></span><span>유사 토픽 생성 중...</span>`;
+
+      const aiLesson = await generateLessonWithGemini(
+        `A fresh, fun topic similar to "${cur.title}" in the "${cur.category}" category`,
+        cur.category
+      );
+
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+
+      if (aiLesson) {
+        state.customLessons.unshift(aiLesson);
+        selectLesson(aiLesson.id, true);
+        renderLibrary();
+        showToast(`✨ [${cur.category}] 유사 토픽을 새로 만들었습니다!`);
+      } else if (sameCategory.length > 0) {
+        // AI 호출 불가(오프라인 등) 시 같은 카테고리 다른 지문 순환
+        const pick = sameCategory[Math.floor(Math.random() * sameCategory.length)];
+        selectLesson(pick.id, true);
+        showToast(`유사 토픽 [${pick.category}]로 이동했습니다.`);
+      } else {
+        showToast('유사 토픽을 생성하려면 인터넷 연결 또는 설정에서 API 키를 확인해 주세요.');
+      }
+    }
+
+    async function handleNewTopic() {
+      const cur = getCurrentLesson();
+      const all = getAllLessons();
+
+      // 1) 현재와 다른 카테고리 중 아직 안 본 토픽 우선 선택
+      const diffCategory = all.filter(l => l.category !== cur.category && l.id !== cur.id);
+      const unvisitedNew = diffCategory.find(l => !state.lessonHistory.includes(l.id));
+
+      if (unvisitedNew) {
+        selectLesson(unvisitedNew.id, true);
+        showToast(`새로운 토픽 [${unvisitedNew.category}]을 시작합니다!`);
+        return;
+      }
+
+      // 2) 모두 봤다면 AI로 완전히 새로운 흥미로운 주제 생성
+      const surpriseThemes = [
+        { topic: 'Why humans love gossiping according to evolutionary psychology', cat: '뇌과학/심리' },
+        { topic: 'Funny misunderstandings in dating across different cultures', cat: '유머/연애' },
+        { topic: 'Bizarre everyday inventions that were created completely by accident', cat: '생활지식' },
+        { topic: 'Witty adult sarcasm and how to tell if someone is joking in English', cat: '유머/연애' },
+        { topic: 'Why food tastes completely different on an airplane', cat: '생활지식' }
+      ];
+      const chosen = surpriseThemes[Math.floor(Math.random() * surpriseThemes.length)];
+
+      const btn = document.getElementById('btn-new-topic');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>새 토픽 생성 중...</span>`;
+
+      const aiLesson = await generateLessonWithGemini(chosen.topic, chosen.cat);
+
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+
+      if (aiLesson) {
+        state.customLessons.unshift(aiLesson);
+        selectLesson(aiLesson.id, true);
+        renderLibrary();
+        showToast('✨ 완전히 새로운 토픽을 생성했습니다!');
+      } else if (diffCategory.length > 0) {
+        const pick = diffCategory[Math.floor(Math.random() * diffCategory.length)];
+        selectLesson(pick.id, true);
+        showToast(`새로운 토픽 [${pick.category}]로 이동했습니다!`);
+      }
+    }
+
+    /* =====================================================================
+       11. 원터치 단어 사전 (내장 사전 -> 무료 영영사전 -> Gemini 문맥 사전)
+    ===================================================================== */
+    async function openWordDict(rawWord, contextSentence) {
+      const cleanWord = rawWord.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '');
+      if (!cleanWord) return;
+
+      const sheet = document.getElementById('dict-sheet');
+      const backdrop = document.getElementById('dict-backdrop');
+      const loadingEl = document.getElementById('dict-loading');
+
+      document.getElementById('dict-word').textContent = cleanWord;
+      document.getElementById('dict-pos').textContent = '조회 중';
+      document.getElementById('dict-ipa').textContent = '/.../';
+      document.getElementById('dict-meaning').textContent = '';
+      document.getElementById('dict-nuance').textContent = '';
+      document.getElementById('dict-example').textContent = '';
+
+      backdrop.classList.remove('hidden');
+      sheet.classList.remove('hidden');
+      requestAnimationFrame(() => sheet.classList.add('sheet-open'));
+
+      // 1) 내장 사전 즉시 조회
+      if (BUILTIN_DICT[cleanWord]) {
+        const entry = { word: cleanWord, ...BUILTIN_DICT[cleanWord] };
+        renderDictEntry(entry);
+        return;
+      }
+
+      loadingEl.classList.remove('hidden');
+
+      // 2) Gemini API 문맥 사전 시도
+      const aiEntry = await lookupWordWithGemini(cleanWord, contextSentence);
+      if (aiEntry) {
+        loadingEl.classList.add('hidden');
+        renderDictEntry({ word: cleanWord, ...aiEntry });
+        return;
+      }
+
+      // 3) 오프라인/키 없음 시 무료 Dictionary API 폴백
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const item = data[0];
+          const ipa = item.phonetic || item.phonetics?.find(p => p.text)?.text || '/-/';
+          const meaningObj = item.meanings?.[0];
+          const def = meaningObj?.definitions?.[0]?.definition || '사전 정의를 불러왔습니다.';
+          const ex = meaningObj?.definitions?.[0]?.example || contextSentence;
+          loadingEl.classList.add('hidden');
+          renderDictEntry({
+            word: cleanWord,
+            ipa,
+            pos: meaningObj?.partOfSpeech || '단어',
+            meaning: def,
+            nuance: '무료 영영사전 결과입니다. (설정에서 Gemini API 키를 넣으면 한국어 뜻과 문맥 해설이 표시됩니다)',
+            example: ex
+          });
+          return;
+        }
+      } catch (e) {}
+
+      loadingEl.classList.add('hidden');
+      renderDictEntry({
+        word: cleanWord,
+        ipa: '/-/',
+        pos: '단어',
+        meaning: '사전 정보를 불러오지 못했습니다.',
+        nuance: '인터넷 연결을 확인하거나 발음 듣기 버튼을 이용해 보세요.',
+        example: contextSentence
+      });
+    }
+
+    function renderDictEntry(entry) {
+      activeDictEntry = entry;
+      document.getElementById('dict-word').textContent = entry.word;
+      document.getElementById('dict-pos').textContent = entry.pos || '단어';
+      document.getElementById('dict-ipa').textContent = entry.ipa || '/-/';
+      document.getElementById('dict-meaning').textContent = entry.meaning || '';
+      document.getElementById('dict-nuance').textContent = entry.nuance || '';
+      document.getElementById('dict-example').textContent = entry.example ? `예문: "${entry.example}"` : '';
+
+      const isSaved = state.vocab.some(v => v.word.toLowerCase() === entry.word.toLowerCase());
+      const saveBtn = document.getElementById('dict-save-btn');
+      saveBtn.textContent = isSaved ? '✅ 저장됨 (삭제)' : '⭐ 단어장 저장';
+      saveBtn.className = isSaved
+        ? 'ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition'
+        : 'ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition';
+    }
+
+    function closeDictSheet() {
+      const sheet = document.getElementById('dict-sheet');
+      const backdrop = document.getElementById('dict-backdrop');
+      sheet.classList.remove('sheet-open');
+      setTimeout(() => {
+        sheet.classList.add('hidden');
+        backdrop.classList.add('hidden');
+      }, 220);
+    }
+
+    function speakCurrentDictWord(lang) {
+      if (activeDictEntry?.word) {
+        speakText(activeDictEntry.word, lang);
+      }
+    }
+
+    function toggleSaveCurrentDictWord() {
+      if (!activeDictEntry) return;
+      const idx = state.vocab.findIndex(v => v.word.toLowerCase() === activeDictEntry.word.toLowerCase());
+      if (idx >= 0) {
+        state.vocab.splice(idx, 1);
+        showToast(`"${activeDictEntry.word}" 단어를 단어장에서 삭제했습니다.`);
+      } else {
+        state.vocab.unshift({ ...activeDictEntry, savedAt: Date.now() });
+        showToast(`"${activeDictEntry.word}" 단어를 단어장에 저장했습니다.`);
+      }
+      saveState();
+      updateHeaderUI();
+      renderDictEntry(activeDictEntry);
+      renderCurrentLesson();
+      renderVocab();
+    }
+
+    /* =====================================================================
+       12. Gemini API 연동 (Exponential Backoff 적용)
+    ===================================================================== */
+    async function callGeminiWithRetry(payload, maxRetries = 3) {
+      const apiKey = state.userApiKey || '';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) {
+            return await res.json();
+          }
+          if (res.status === 429 || res.status >= 500) {
+            await new Promise(r => setTimeout(r, Math.pow(2, attempt) * 1000));
+            continue;
+          }
+          return null;
+        } catch (e) {
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, Math.pow(2, attempt) * 1000));
+          }
+        }
+      }
+      return null;
+    }
+
+    async function lookupWordWithGemini(word, contextSentence) {
+      const payload = {
+        contents: [{
+          parts: [{
+            text: `Analyze the English word "${word}" as used in the sentence: "${contextSentence}". Provide Korean translation, IPA phonetic transcription, Korean part of speech, brief contextual nuance in Korean, and one short natural English example sentence.`
+          }]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              ipa: { type: 'STRING' },
+              pos: { type: 'STRING' },
+              meaning: { type: 'STRING' },
+              nuance: { type: 'STRING' },
+              example: { type: 'STRING' }
+            },
+            required: ['ipa', 'pos', 'meaning', 'nuance', 'example']
+          }
+        }
+      };
+
+      const result = await callGeminiWithRetry(payload, 2);
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) return null;
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function generateLessonWithGemini(topicPrompt, categoryHint = '지식/유머') {
+      const isDialogue = state.mode === 'dialogue';
+      const levelDesc = state.level === 'beginner' ? 'A1-A2 beginner' : state.level === 'intermediate' ? 'B1-B2 intermediate' : 'C1-C2 advanced';
+
+      const prompt = isDialogue
+        ? `Create a fun, natural 2-person English dialogue (5 to 6 turns) for a ${levelDesc} Korean learner about: "${topicPrompt}". Include tasteful witty humor. Provide Korean translations for each turn.`
+        : `Create an engaging 1-to-2 minute English reading passage (5 to 6 natural sentences) for a ${levelDesc} Korean learner about: "${topicPrompt}". Include light knowledge, interesting facts, or tasteful witty adult humor. Provide accurate, natural Korean translations for each sentence.`;
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              subtitle: { type: 'STRING' },
+              category: { type: 'STRING' },
+              sentences: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    speaker: { type: 'STRING' },
+                    en: { type: 'STRING' },
+                    kr: { type: 'STRING' }
+                  },
+                  required: ['en', 'kr']
+                }
+              }
+            },
+            required: ['title', 'subtitle', 'sentences']
+          }
+        }
+      };
+
+      const result = await callGeminiWithRetry(payload, 2);
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) return null;
+
+      try {
+        const parsed = JSON.parse(text);
+        return {
+          id: 'ai_' + Date.now(),
+          mode: state.mode,
+          level: state.level,
+          category: parsed.category || categoryHint,
+          duration: '약 1분 30초',
+          youtubeId: '',
+          title: parsed.title,
+          subtitle: parsed.subtitle,
+          sentences: parsed.sentences
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function generateCustomLesson() {
+      const input = document.getElementById('ai-topic-input');
+      const topic = input.value.trim();
+      if (!topic) {
+        showToast('원하시는 학습 주제를 입력해 주세요.');
+        return;
+      }
+
+      const btn = document.getElementById('ai-generate-btn');
+      btn.disabled = true;
+      btn.textContent = '생성 중...';
+
+      const newLesson = await generateLessonWithGemini(topic, 'AI 맞춤');
+
+      btn.disabled = false;
+      btn.textContent = '지문 생성하기';
+
+      if (newLesson) {
+        input.value = '';
+        state.customLessons.unshift(newLesson);
+        selectLesson(newLesson.id, true);
+        switchTab('study');
+        showToast('✨ 맞춤 학습 지문이 생성되었습니다!');
+      } else {
+        showToast('지문 생성에 실패했습니다. 설정(⚙️)에서 API 키를 확인해 주세요.');
+      }
+    }
+
+    /* =====================================================================
+       13. 추천 토픽 라이브러리 렌더링
+    ===================================================================== */
+    function renderLibrary() {
+      const all = getAllLessons();
+      const categories = ['전체', ...new Set(all.map(l => l.category))];
+
+      const filterContainer = document.getElementById('library-category-filters');
+      filterContainer.innerHTML = categories.map(cat => `
+        <button onclick="selectedLibCategory='${cat}'; renderLibrary();" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+          selectedLibCategory === cat
+            ? 'bg-indigo-600 text-white shadow-xs'
+            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+        }">${cat}</button>
+      `).join('');
+
+      const filtered = all.filter(l => selectedLibCategory === '전체' || l.category === selectedLibCategory);
+      const listEl = document.getElementById('library-list');
+
+      listEl.innerHTML = filtered.map(lesson => {
+        const isCurrent = lesson.id === state.currentLessonId;
+        return `
+          <div onclick="selectLesson('${lesson.id}', true); switchTab('study');" class="cursor-pointer bg-white rounded-2xl border p-4 transition hover:shadow-md ${
+            isCurrent ? 'border-indigo-500 ring-2 ring-indigo-100' : 'border-slate-200/80'
+          }">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-1.5">
+                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-indigo-50 text-indigo-700">${levelLabel(lesson.level)}</span>
+                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-50 text-amber-800">${lesson.category}</span>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-400">${lesson.mode === 'passage' ? '📄 지문' : '💬 대화'}</span>
+            </div>
+            <h3 class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(lesson.title)}</h3>
+            <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(lesson.subtitle || '')}</p>
+            <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400 font-semibold">
+              <span>${lesson.sentences.length}문장 · ${lesson.duration}</span>
+              <span class="text-indigo-600 font-bold">${isCurrent ? '학습 중 ●' : '학습하기 →'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =====================================================================
+       14. 단어장 & 플래시카드
+    ===================================================================== */
+    function renderVocab() {
+      const listEl = document.getElementById('vocab-list');
+      const fcArea = document.getElementById('flashcard-area');
+
+      if (state.vocab.length === 0) {
+        fcArea.classList.add('hidden');
+        flashcardMode = false;
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-8 text-center">
+            <p class="text-sm font-bold text-slate-700">아직 저장된 단어가 없습니다.</p>
+            <p class="text-xs text-slate-500 mt-1">학습실 지문에서 모르는 영단어를 탭해 단어장에 담아보세요!</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (flashcardMode) {
+        fcArea.classList.remove('hidden');
+        renderFlashcard();
+      } else {
+        fcArea.classList.add('hidden');
+      }
+
+      listEl.innerHTML = state.vocab.map((item, i) => `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-base font-extrabold text-slate-900">${escapeHtml(item.word)}</span>
+              <span class="text-xs font-semibold text-indigo-600">${escapeHtml(item.ipa || '')}</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-600">${escapeHtml(item.pos || '')}</span>
+            </div>
+            <p class="text-sm font-semibold text-slate-700 mt-1">${escapeHtml(item.meaning)}</p>
+            ${item.example ? `<p class="text-xs text-slate-400 italic mt-1">"${escapeHtml(item.example)}"</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="speakText('${item.word.replace(/'/g, "\\'")}', 'en-US')" class="p-2 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-700 text-xs">🔊</button>
+            <button onclick="removeVocab(${i})" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function removeVocab(idx) {
+      state.vocab.splice(idx, 1);
+      saveState();
+      updateHeaderUI();
+      renderVocab();
+      renderCurrentLesson();
+    }
+
+    function toggleFlashcardMode() {
+      if (state.vocab.length === 0) {
+        showToast('먼저 단어를 1개 이상 저장해 주세요.');
+        return;
+      }
+      flashcardMode = !flashcardMode;
+      flashcardIdx = 0;
+      document.getElementById('fc-inner').classList.remove('rotate-y-180');
+      renderVocab();
+    }
+
+    function renderFlashcard() {
+      if (state.vocab.length === 0) return;
+      if (flashcardIdx >= state.vocab.length) flashcardIdx = 0;
+      const item = state.vocab[flashcardIdx];
+      document.getElementById('fc-counter').textContent = `${flashcardIdx + 1} / ${state.vocab.length}`;
+      document.getElementById('fc-word').textContent = item.word;
+      document.getElementById('fc-ipa').textContent = item.ipa || '';
+      document.getElementById('fc-pos').textContent = item.pos || '단어';
+      document.getElementById('fc-meaning').textContent = item.meaning;
+      document.getElementById('fc-example').textContent = item.example ? `"${item.example}"` : '';
+    }
+
+    function currentFlashcardWord() {
+      return state.vocab[flashcardIdx]?.word || '';
+    }
+
+    function flipFlashcard() {
+      document.getElementById('fc-inner').classList.toggle('rotate-y-180');
+    }
+
+    function nextFlashcard() {
+      document.getElementById('fc-inner').classList.remove('rotate-y-180');
+      flashcardIdx = (flashcardIdx + 1) % state.vocab.length;
+      setTimeout(renderFlashcard, 150);
+    }
+
+    function prevFlashcard() {
+      document.getElementById('fc-inner').classList.remove('rotate-y-180');
+      flashcardIdx = (flashcardIdx - 1 + state.vocab.length) % state.vocab.length;
+      setTimeout(renderFlashcard, 150);
+    }
+
+    /* =====================================================================
+       15. 총 학습시간 자동 기록 & 일/주/월 그래프
+    ===================================================================== */
+    function startStudyTimeTracker() {
+      setInterval(() => {
+        if (document.hidden) return;
+        if (state.activeTab === 'study' || state.activeTab === 'vocab') {
+          const today = getTodayKey();
+          state.studyLogs[today] = (state.studyLogs[today] || 0) + 1;
+
+          // 매 5초마다 저장 및 상단 배지 업데이트
+          if (state.studyLogs[today] % 5 === 0) {
+            saveState();
+          }
+          const pill = document.getElementById('study-timer-pill');
+          if (pill) {
+            pill.textContent = `오늘 ${formatMinutes(state.studyLogs[today])}`;
+          }
+        }
+      }, 1000);
+    }
+
+    function setDailyGoal(mins) {
+      state.dailyGoalMin = mins;
+      saveState();
+      renderStats();
+      showToast(`일일 학습 목표를 ${mins}분으로 설정했습니다.`);
+    }
+
+    function setChartUnit(unit) {
+      state.chartUnit = unit;
+      saveState();
+      renderStats();
+    }
+
+    function renderStats() {
+      const todayKey = getTodayKey();
+      const todaySec = state.studyLogs[todayKey] || 0;
+      const totalSec = Object.values(state.studyLogs).reduce((a, b) => a + b, 0);
+
+      // 최근 7일 평균
+      let last7Sec = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        last7Sec += (state.studyLogs[k] || 0);
+      }
+
+      // 연속 학습일 계산
+      let streak = 0;
+      for (let i = 0; i < 365; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        if ((state.studyLogs[k] || 0) > 0) streak++;
+        else if (i > 0) break;
+      }
+
+      document.getElementById('stat-total-time').textContent = formatMinutes(totalSec);
+      document.getElementById('stat-today-time').textContent = formatMinutes(todaySec);
+      document.getElementById('stat-streak').textContent = `${Math.max(1, streak)}일`;
+      document.getElementById('stat-avg-7d').textContent = formatMinutes(Math.round(last7Sec / 7));
+
+      const goalPct = Math.min(100, Math.round((todaySec / (state.dailyGoalMin * 60)) * 100));
+      document.getElementById('stat-goal-bar').style.width = `${goalPct}%`;
+      document.getElementById('stat-goal-text').textContent = `목표: 하루 ${state.dailyGoalMin}분 (${goalPct}% 달성)`;
+
+      // 목표 버튼 하이라이트
+      [10, 15, 30, 60].forEach(g => {
+        const btn = document.getElementById(`goal-${g}`);
+        if (!btn) return;
+        btn.className = state.dailyGoalMin === g
+          ? 'goal-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white'
+          : 'goal-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+
+      // 단위 버튼 하이라이트
+      ['day', 'week', 'month'].forEach(u => {
+        const btn = document.getElementById(`chart-${u}`);
+        if (!btn) return;
+        btn.className = state.chartUnit === u
+          ? 'chart-unit-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-xs transition'
+          : 'chart-unit-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+      });
+
+      renderStatsChart();
+    }
+
+    function renderStatsChart() {
+      const container = document.getElementById('stats-chart-container');
+      const bars = [];
+
+      if (state.chartUnit === 'day') {
+        const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const mins = Math.round((state.studyLogs[k] || 0) / 60);
+          bars.push({
+            label: i === 0 ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${dayNames[d.getDay()]})`,
+            value: mins,
+            highlight: i === 0
+          });
+        }
+      } else if (state.chartUnit === 'week') {
+        for (let w = 5; w >= 0; w--) {
+          let sumSec = 0;
+          for (let dOffset = 0; dOffset < 7; dOffset++) {
+            const d = new Date();
+            d.setDate(d.getDate() - (w * 7 + dOffset));
+            const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            sumSec += (state.studyLogs[k] || 0);
+          }
+          bars.push({
+            label: w === 0 ? '이번 주' : `${w}주 전`,
+            value: Math.round(sumSec / 60),
+            highlight: w === 0
+          });
+        }
+      } else {
+        for (let m = 5; m >= 0; m--) {
+          const d = new Date();
+          d.setMonth(d.getMonth() - m);
+          const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          let sumSec = 0;
+          Object.entries(state.studyLogs).forEach(([k, v]) => {
+            if (k.startsWith(prefix)) sumSec += v;
+          });
+          bars.push({
+            label: `${d.getMonth() + 1}월`,
+            value: Math.round(sumSec / 60),
+            highlight: m === 0
+          });
+        }
+      }
+
+      const maxVal = Math.max(10, ...bars.map(b => b.value));
+
+      container.innerHTML = bars.map(bar => {
+        const pct = Math.max(4, Math.round((bar.value / maxVal) * 100));
+        return `
+          <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
+            <span class="text-[11px] font-bold ${bar.highlight ? 'text-indigo-600' : 'text-slate-500'}">${bar.value}분</span>
+            <div class="w-full max-w-[44px] flex-1 flex items-end bg-slate-100 rounded-xl overflow-hidden p-0.5">
+              <div class="w-full rounded-lg transition-all duration-500 ${
+                bar.highlight ? 'bg-gradient-to-t from-indigo-600 to-violet-500' : 'bg-indigo-300'
+              }" style="height: ${pct}%;"></div>
+            </div>
+            <span class="text-[10px] sm:text-[11px] font-semibold text-slate-500 whitespace-nowrap">${bar.label}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =====================================================================
+       16. 설정 모달 & 단독 실행 HTML 다운로드 & 유틸리티
+    ===================================================================== */
+    function openSettingsModal() {
+      resetConfirmPending = false;
+      document.getElementById('reset-data-btn').textContent = '데이터 초기화';
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveApiKey() {
+      state.userApiKey = document.getElementById('api-key-input').value.trim();
+      saveState();
+      showToast('API 키가 안전하게 저장되었습니다.');
+    }
+
+    function downloadStandaloneHtml() {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('index.html 파일이 다운로드되었습니다!');
+      } catch (e) {
+        showToast('다운로드에 실패했습니다.');
+      }
+    }
+
+    function confirmResetData() {
+      const btn = document.getElementById('reset-data-btn');
+      if (!resetConfirmPending) {
+        resetConfirmPending = true;
+        btn.textContent = '정말 초기화할까요? (한 번 더 탭)';
+        return;
+      }
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      location.reload();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 앱 시작
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
